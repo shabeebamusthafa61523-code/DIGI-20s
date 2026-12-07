@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const expenseSchema = new mongoose.Schema({
   date: {
@@ -122,5 +123,5 @@ expenseSchema.index({ date: -1 });
 expenseSchema.index({ category: 1 });
 expenseSchema.index({ type: 1 });
 
-const Expense = mongoose.model('Expense', expenseSchema);
+const Expense = createTenantModel('Expense', expenseSchema);
 export default Expense;

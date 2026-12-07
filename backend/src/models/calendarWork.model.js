@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const calendarWorkSchema = new mongoose.Schema(
   {
@@ -295,5 +296,5 @@ calendarWorkSchema.index({ project: 1 });
 calendarWorkSchema.index({ client: 1 });
 calendarWorkSchema.index({ scheduledPostTime: 1, reminderSent: 1, postingStatus: 1 });
 
-const CalendarWork = mongoose.model('CalendarWork', calendarWorkSchema);
+const CalendarWork = createTenantModel('CalendarWork', calendarWorkSchema);
 export default CalendarWork;

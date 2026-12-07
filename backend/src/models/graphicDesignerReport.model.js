@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const graphicDesignerReportSchema = new mongoose.Schema({
   userId: {
@@ -83,6 +84,6 @@ const graphicDesignerReportSchema = new mongoose.Schema({
 // Compound index to guarantee one report per user per day
 graphicDesignerReportSchema.index({ userId: 1, dateString: 1 }, { unique: true });
 
-const GraphicDesignerReport = mongoose.model('GraphicDesignerReport', graphicDesignerReportSchema);
+const GraphicDesignerReport = createTenantModel('GraphicDesignerReport', graphicDesignerReportSchema);
 
 export default GraphicDesignerReport;

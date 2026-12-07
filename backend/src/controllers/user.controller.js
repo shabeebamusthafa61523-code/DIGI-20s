@@ -2,6 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import User from '../models/user.model.js';
 import Designation from '../models/designation.model.js';
+import PlatformUser from '../models/master/PlatformUser.model.js';
+import Organization from '../models/master/Organization.model.js';
 import mongoose from 'mongoose';
 import { hashPassword, comparePassword } from '../utils/bcrypt.util.js';
 import { authService } from '../services/auth.service.js';
@@ -13,6 +15,9 @@ import {
   getPaginationMetadata
 } from '../utils/pagination.util.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { assertCanAddStaff } from '../services/subscription.service.js';
+import { assertUniqueGlobalEmail, upsertTenantUserLookup, removeTenantUserLookup } from '../services/tenantSync.service.js';
+import { getCurrentTenantDbName } from '../tenancy/tenantContext.js';
 import { v2 as cloudinary } from 'cloudinary';
 
 // Configure Cloudinary using environment variables
@@ -448,6 +453,32 @@ export const userController = {
         .populate('designationId', 'name');
 
       if (!user) {
+        const platformUser = await PlatformUser.findById(id);
+        if (platformUser) {
+          return sendSuccess(res, {
+            status: 200,
+            message: 'Platform SuperAdmin profile retrieved.',
+            data: {
+              id: platformUser._id,
+              name: platformUser.name,
+              email: platformUser.email,
+              phone: platformUser.phone || '',
+              role: 'superadmin',
+              role_id: '0',
+              department: 'Platform Administration',
+              designation: 'Super Admin',
+              designationName: 'Super Admin',
+              avatar: platformUser.avatar || platformUser.profile_image || null,
+              profile_image: platformUser.profile_image || platformUser.avatar || null,
+              profileImage: platformUser.avatar || platformUser.profile_image || null,
+              isActive: platformUser.isActive !== false,
+              status: platformUser.status || 'active',
+              lastLogin: platformUser.lastLogin,
+              permissions: [],
+              isSuperAdmin: true
+            }
+          });
+        }
         throw new AppError(
           'Employee profile not found in directory.',
           404
@@ -524,7 +555,10 @@ export const userController = {
         identityNumber
       } = req.body;
 
-      const searchConditions = [{ email }];
+      const cleanEmail = String(email || '').toLowerCase().trim();
+      await assertUniqueGlobalEmail(cleanEmail);
+
+      const searchConditions = [{ email: cleanEmail }];
       if (phone) searchConditions.push({ phone });
       if (employeeId) searchConditions.push({ employeeId });
 
@@ -534,7 +568,7 @@ export const userController = {
 
       if (existingUsers.length > 0) {
         const conflicts = [];
-        const hasEmail = existingUsers.some(u => u.email === email);
+        const hasEmail = existingUsers.some(u => u.email === cleanEmail);
         const hasPhone = phone && existingUsers.some(u => u.phone === phone);
         const hasEmpId = employeeId && existingUsers.some(u => u.employeeId === employeeId);
 
@@ -577,13 +611,25 @@ export const userController = {
 
       const requestedRole = String(role || 'employee').toLowerCase().trim();
       const finalRole = (requestedRole === 'superadmin' && !isSuperAdminCreator) ? 'employee' : (role || 'employee');
+      const activeOrgId = req.user?.organizationId;
+      const activeDbName = req.user?.tenantDb || getCurrentTenantDbName();
+      const targetOrg = activeOrgId
+        ? await Organization.findById(activeOrgId)
+        : await Organization.findOne({ dbName: activeDbName });
+
       const isNewSuperAdmin = String(finalRole).toLowerCase() === 'superadmin';
+      const isStudentUser = String(finalRole).toLowerCase() === 'student';
+      const finalStatus = status || 'active';
+      if (!isNewSuperAdmin && !isStudentUser && finalStatus === 'active' && targetOrg) {
+        await assertCanAddStaff(targetOrg._id, targetOrg.dbName);
+      }
+
       const finalRoleId = isNewSuperAdmin ? '0' : (finalRole === 'hr' ? '1' : (finalRole === 'admin' ? '2' : '3'));
 
       const newUser =
         await User.create({
           name,
-          email,
+          email: cleanEmail,
           phone,
           role: finalRole,
           role_id: finalRoleId,
@@ -593,7 +639,8 @@ export const userController = {
           designation: selectedDesignation?.name || '',
           designationId: selectedDesignation?._id,
           reportingManager,
-          status: status || 'active',
+          status: finalStatus,
+          isActive: finalStatus === 'active',
           employeeId,
           avatar: fileUrl,
           profile_image: fileUrl,
@@ -604,6 +651,10 @@ export const userController = {
           identityType: identityType || 'aadhaar',
           identityNumber: identityNumber || ''
         });
+
+      if (targetOrg && !isNewSuperAdmin) {
+        await upsertTenantUserLookup(newUser, targetOrg);
+      }
 
       await recordAudit(req, {
         action: 'CREATE',
@@ -736,12 +787,14 @@ export const userController = {
       if (passingYear !== undefined) updateFields.passingYear = passingYear;
       if (coursePreference !== undefined) updateFields.coursePreference = coursePreference;
 
-      if (email && email !== existingUser.email) {
-        const emailTaken = await User.findOne({ email, _id: { $ne: id } });
+      if (email && email.toLowerCase().trim() !== String(existingUser.email || '').toLowerCase().trim()) {
+        const cleanEmail = email.toLowerCase().trim();
+        await assertUniqueGlobalEmail(cleanEmail, id);
+        const emailTaken = await User.findOne({ email: cleanEmail, _id: { $ne: id } });
         if (emailTaken) {
           throw new AppError('Conflict: Email address is already registered by another account.', 409);
         }
-        updateFields.email = email;
+        updateFields.email = cleanEmail;
       }
 
       if (phone && phone !== existingUser.phone) {
@@ -790,12 +843,26 @@ export const userController = {
         updateFields.status = isActive ? 'active' : 'inactive';
       }
 
+      const wasActive = existingUser.isActive !== false && existingUser.status === 'active';
+      const willBeActive = updateFields.isActive !== undefined ? Boolean(updateFields.isActive) : wasActive;
+      const effectiveRole = String(updateFields.role || existingUser.role || '').toLowerCase();
+      if (!wasActive && willBeActive && effectiveRole !== 'student' && effectiveRole !== 'superadmin' && req.user?.organizationId) {
+        await assertCanAddStaff(req.user.organizationId, req.user.tenantDb);
+      }
+
       const updatedUser =
         await User.findByIdAndUpdate(
           id,
           updateFields,
           { new: true }
         );
+
+      const activeOrg = req.user?.organizationId
+        ? await Organization.findById(req.user.organizationId)
+        : await Organization.findOne({ dbName: getCurrentTenantDbName() });
+      if (activeOrg && updatedUser) {
+        await upsertTenantUserLookup(updatedUser, activeOrg);
+      }
 
       await recordAudit(req, {
         action: 'UPDATE',
@@ -872,6 +939,13 @@ export const userController = {
           { new: true }
         );
 
+      const activeOrg = req.user?.organizationId
+        ? await Organization.findById(req.user.organizationId)
+        : await Organization.findOne({ dbName: getCurrentTenantDbName() });
+      if (activeOrg && updatedUser) {
+        await upsertTenantUserLookup(updatedUser, activeOrg);
+      }
+
       await authService.revokeAllSessions(id);
 
       await recordAudit(req, {
@@ -920,10 +994,18 @@ export const userController = {
         );
       }
 
-      await User.findByIdAndUpdate(
+      const deactivatedUser = await User.findByIdAndUpdate(
         id,
-        { isActive: false }
+        { isActive: false, status: 'inactive' },
+        { new: true }
       );
+
+      const activeOrg = req.user?.organizationId
+        ? await Organization.findById(req.user.organizationId)
+        : await Organization.findOne({ dbName: getCurrentTenantDbName() });
+      if (activeOrg && deactivatedUser) {
+        await upsertTenantUserLookup(deactivatedUser, activeOrg);
+      }
 
       await authService.revokeAllSessions(id);
 
@@ -969,6 +1051,7 @@ export const userController = {
       }
 
       await User.findByIdAndDelete(id);
+      await removeTenantUserLookup({ userId: id, email: user.email });
 
       await authService.revokeAllSessions(id);
 
@@ -1083,6 +1166,13 @@ export const userController = {
       }
 
       await user.save();
+
+      const activeOrg = req.user?.organizationId
+        ? await Organization.findById(req.user.organizationId)
+        : await Organization.findOne({ dbName: getCurrentTenantDbName() });
+      if (activeOrg) {
+        await upsertTenantUserLookup(user, activeOrg);
+      }
 
       return sendSuccess(res, {
         status: 200,

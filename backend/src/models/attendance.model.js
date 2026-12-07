@@ -3,6 +3,7 @@
 // ===============================
 
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const attendanceSchema = new mongoose.Schema({
   user_id: {
@@ -63,7 +64,7 @@ attendanceSchema.index(
   { unique: true }
 );
 
-const Attendance = mongoose.model(
+const Attendance = createTenantModel(
   'Attendance',
   attendanceSchema
 );

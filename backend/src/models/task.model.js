@@ -1,6 +1,7 @@
 // ── src/models/task.model.js ──
 
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const taskSchema = new mongoose.Schema(
   {
@@ -880,6 +881,6 @@ taskSchema.index({
 // MODEL
 // ============================================================
 
-const Task = mongoose.model('Task', taskSchema);
+const Task = createTenantModel('Task', taskSchema);
 
 export default Task;

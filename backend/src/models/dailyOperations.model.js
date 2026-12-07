@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 // Daily Routine Item (checklist item like 09:30 Attendance & Check-in)
 const dailyRoutineSchema = new mongoose.Schema({
@@ -189,9 +190,9 @@ const managerToDoSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
-export const DailyRoutine = mongoose.model('DailyRoutine', dailyRoutineSchema);
-export const RoutineTemplate = mongoose.model('RoutineTemplate', routineTemplateSchema);
-export const DepartmentBriefing = mongoose.model('DepartmentBriefing', departmentBriefingSchema);
-export const EodClosure = mongoose.model('EodClosure', eodClosureSchema);
-export const ManagerToDo = mongoose.model('ManagerToDo', managerToDoSchema);
+export const DailyRoutine = createTenantModel('DailyRoutine', dailyRoutineSchema);
+export const RoutineTemplate = createTenantModel('RoutineTemplate', routineTemplateSchema);
+export const DepartmentBriefing = createTenantModel('DepartmentBriefing', departmentBriefingSchema);
+export const EodClosure = createTenantModel('EodClosure', eodClosureSchema);
+export const ManagerToDo = createTenantModel('ManagerToDo', managerToDoSchema);
 

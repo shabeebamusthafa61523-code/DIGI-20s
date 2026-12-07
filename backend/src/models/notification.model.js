@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const notificationSchema = new mongoose.Schema({
   title: { type: String, default: 'Notification' },
@@ -12,5 +13,5 @@ const notificationSchema = new mongoose.Schema({
   isRead: { type: Boolean, default: false },
 }, { timestamps: true });
 
-const Notification = mongoose.model('Notification', notificationSchema);
+const Notification = createTenantModel('Notification', notificationSchema);
 export default Notification;

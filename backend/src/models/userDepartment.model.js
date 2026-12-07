@@ -1,6 +1,7 @@
 // src/models/userDepartment.model.js
 
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const userDepartmentSchema = new mongoose.Schema({
   userId: {
@@ -33,6 +34,6 @@ const userDepartmentSchema = new mongoose.Schema({
 // Avoid duplicate user assignments to the same department
 userDepartmentSchema.index({ userId: 1, departmentId: 1 }, { unique: true });
 
-const UserDepartment = mongoose.model('UserDepartment', userDepartmentSchema);
+const UserDepartment = createTenantModel('UserDepartment', userDepartmentSchema);
 
 export default UserDepartment;

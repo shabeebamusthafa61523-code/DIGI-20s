@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const operationAccountSchema = new mongoose.Schema({
   particulars: {
@@ -38,4 +39,4 @@ const operationAccountSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
-export default mongoose.model('OperationAccount', operationAccountSchema);
+export default createTenantModel('OperationAccount', operationAccountSchema);

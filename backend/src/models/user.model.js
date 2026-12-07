@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const userSchema = new mongoose.Schema({
   name: { type: String, required: true },
@@ -49,5 +50,5 @@ userSchema.index({ departmentId: 1, status: 1 });
 userSchema.index({ role: 1 });
 userSchema.index({ isActive: 1 });
 
-const User = mongoose.model('User', userSchema);
+const User = createTenantModel('User', userSchema);
 export default User;

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const expenseCategorySchema = new mongoose.Schema({
   name: {
@@ -28,5 +29,5 @@ const expenseCategorySchema = new mongoose.Schema({
   collection: 'expense_categories'
 });
 
-const ExpenseCategory = mongoose.model('ExpenseCategory', expenseCategorySchema);
+const ExpenseCategory = createTenantModel('ExpenseCategory', expenseCategorySchema);
 export default ExpenseCategory;

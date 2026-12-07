@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const TaskSchema = new mongoose.Schema({
   title: { 
@@ -44,5 +45,5 @@ TaskSchema.set('toJSON', {
 });
 
 // Create the model and export it as the default module asset
-const Task = mongoose.model('Task', TaskSchema);
+const Task = createTenantModel('Task', TaskSchema);
 export default Task;

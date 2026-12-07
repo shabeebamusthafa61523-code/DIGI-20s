@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const contentTypeSchema = new mongoose.Schema(
   {
@@ -40,4 +41,4 @@ contentTypeSchema.pre('save', function (next) {
   }
 });
 
-export default mongoose.model('ContentType', contentTypeSchema);
+export default createTenantModel('ContentType', contentTypeSchema);

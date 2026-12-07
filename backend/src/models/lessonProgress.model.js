@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const lessonProgressSchema = new mongoose.Schema({
   studentId: {
@@ -31,6 +32,6 @@ const lessonProgressSchema = new mongoose.Schema({
 lessonProgressSchema.index({ studentId: 1, lessonId: 1 }, { unique: true });
 lessonProgressSchema.index({ studentId: 1, courseId: 1 });
 
-const LessonProgress = mongoose.models.LessonProgress || mongoose.model('LessonProgress', lessonProgressSchema);
+const LessonProgress = createTenantModel('LessonProgress', lessonProgressSchema);
 
 export default LessonProgress;

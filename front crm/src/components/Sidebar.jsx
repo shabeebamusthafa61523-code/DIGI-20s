@@ -69,6 +69,7 @@ import {
 } from 'lucide-react';
 
 const CATEGORY_ORDER = [
+  'Platform Admin',
   'Overview',
   'Dashboards',
   'People & HR',
@@ -80,6 +81,7 @@ const CATEGORY_ORDER = [
 ];
 
 const CATEGORY_CONFIG = {
+  'Platform Admin': { label: 'Platform Admin', icon: ShieldCheck },
   'Overview': { label: 'Overview', icon: LayoutDashboard },
   'Dashboards': { label: 'Dashboards', icon: LayoutDashboard },
   'People & HR': { label: 'People & HR', icon: Users },
@@ -91,6 +93,9 @@ const CATEGORY_CONFIG = {
 };
 
 const menuItems = [
+  // --- PLATFORM ADMIN (SuperAdmin Only) ---
+  { icon: CreditCard, label: 'Subscriptions', path: '/platform/subscriptions', category: 'Platform Admin', isSuperAdminOnly: true, allowedRoles: ['0', 'superadmin'] },
+
   // --- OVERVIEW ---
   { icon: CheckCircle2, label: 'Approvals', path: '/approvals', category: 'Overview', allowedRoles: ['0', '1', '2', '10', 'admin', 'superadmin', 'MD', 'COO', 'EXECUTIVE_DIRECTOR'], allowedDepartmentNames: ['hr', 'admin', 'management'] },
   { icon: Calendar, label: 'Leave Requests', path: '/leaves', category: 'Overview' },
@@ -489,6 +494,9 @@ const Sidebar = ({ isCollapsed, setIsCollapsed, isMobileOpen, setIsMobileOpen })
       const DEFAULT_EMPLOYEE_LABELS = ['Dashboard', 'Marketing Dashboard', 'Task Assign', 'Notifications', 'Attendance', 'Leave Requests', 'My LMS Learning', 'Employee Training'];
 
       const visible = menuItems.filter(item => {
+        if (item.isSuperAdminOnly && !isSuperAdminUser) {
+          return false;
+        }
         if (item.excludeRoles && item.excludeRoles.includes(currentUserRole)) {
           return false;
         }

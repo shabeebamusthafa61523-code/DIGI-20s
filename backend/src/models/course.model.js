@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const topicSchema = new mongoose.Schema({
   topicId: {
@@ -121,10 +122,6 @@ const courseSchema = new mongoose.Schema({
 
 courseSchema.index({ category: 1, status: 1 });
 
-if (mongoose.models.Course) {
-  delete mongoose.models.Course;
-}
-
-const Course = mongoose.model('Course', courseSchema);
+const Course = createTenantModel('Course', courseSchema);
 
 export default Course;

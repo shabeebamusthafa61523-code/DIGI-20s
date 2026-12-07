@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const assignmentSchema = new mongoose.Schema({
   courseId: {
@@ -66,6 +67,6 @@ const assignmentSchema = new mongoose.Schema({
 
 assignmentSchema.index({ courseId: 1, moduleId: 1, isPublished: 1 });
 
-const Assignment = mongoose.models.Assignment || mongoose.model('Assignment', assignmentSchema);
+const Assignment = createTenantModel('Assignment', assignmentSchema);
 
 export default Assignment;

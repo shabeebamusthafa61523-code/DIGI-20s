@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const projectDocumentSchema = new mongoose.Schema({
   project: {
@@ -43,5 +44,5 @@ const projectDocumentSchema = new mongoose.Schema({
 projectDocumentSchema.index({ project: 1 });
 projectDocumentSchema.index({ client: 1 });
 
-const ProjectDocument = mongoose.model('ProjectDocument', projectDocumentSchema);
+const ProjectDocument = createTenantModel('ProjectDocument', projectDocumentSchema);
 export default ProjectDocument;

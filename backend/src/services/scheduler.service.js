@@ -6,11 +6,91 @@ import notificationService, { sendNotification } from './notification.service.js
 // import { payrollService } from './payroll.service.js'; // Service file not found - wrapped in try-catch
 import { calendarReminderService } from './calendarReminder.service.js';
 import Task from '../models/task.model.js';
+import User from '../models/user.model.js';
+import Notification from '../models/notification.model.js';
+import Organization from '../models/master/Organization.model.js';
+import Subscription from '../models/master/Subscription.model.js';
+import { runWithTenant } from '../tenancy/tenantContext.js';
+import {
+  getOrganizationSubscriptionState,
+  getTodayDayKeyIST,
+  isHrOrAdminUser,
+  buildSubscriptionWarning
+} from './subscription.service.js';
 import logger from '../utils/logger.util.js';
 
 const TIMEZONE = 'Asia/Kolkata'; // Operational IST Timezone
 
 const activeJobs = [];
+
+export const runDailySubscriptionCheck = async (now = new Date()) => {
+  const todayKey = getTodayDayKeyIST(now);
+  const organizations = await Organization.find({});
+  let expiredCount = 0;
+  let warnedOrgs = 0;
+  let notifiedUsers = 0;
+
+  for (const org of organizations) {
+    try {
+      const wasActiveBefore = await Subscription.exists({ organizationId: org._id, status: 'active' });
+      const subState = await getOrganizationSubscriptionState(org._id, { bypassCache: true });
+
+      if (wasActiveBefore && !subState.isActive && subState.reason === 'expired') {
+        expiredCount++;
+      }
+
+      if (
+        subState.isActive &&
+        subState.subscription &&
+        subState.daysRemaining !== null &&
+        subState.daysRemaining >= 0 &&
+        subState.daysRemaining <= 4 &&
+        subState.subscription.lastWarningNotificationDayKey !== todayKey
+      ) {
+        const warningInfo = buildSubscriptionWarning(subState.subscription, now);
+        if (warningInfo) {
+          const sentForOrg = await runWithTenant(org.dbName, async () => {
+            const activeUsers = await User.find({ isActive: true, status: 'active' })
+              .populate('departmentId', 'name')
+              .populate('designationId', 'name')
+              .lean();
+
+            const hrAdminRecipients = activeUsers.filter((u) =>
+              isHrOrAdminUser({
+                ...u,
+                department: u.departmentId?.name || u.department || '',
+                designation: u.designationId?.name || u.designation || ''
+              })
+            );
+
+            if (hrAdminRecipients.length === 0) return 0;
+
+            await Notification.insertMany(
+              hrAdminRecipients.map((recipient) => ({
+                title: '⚠️ Subscription Expiring Soon',
+                description: warningInfo.message + ' Open Subscription Billing to pay directly via Razorpay or UPI/Bank transfer. (' + warningInfo.contact + ')',
+                category: 'official',
+                assignedTo: recipient._id,
+                createdByName: 'KOD BRAND Billing',
+                isRead: false
+              }))
+            );
+            return hrAdminRecipients.length;
+          });
+
+          subState.subscription.lastWarningNotificationDayKey = todayKey;
+          await subState.subscription.save();
+          warnedOrgs++;
+          notifiedUsers += sentForOrg;
+        }
+      }
+    } catch (orgErr) {
+      logger.error('❌ Subscription cron error for org ' + org.name + ': ' + orgErr.message);
+    }
+  }
+
+  return { todayKey, checkedOrgs: organizations.length, expiredCount, warnedOrgs, notifiedUsers };
+};
 
 export const schedulerService = {
   /**
@@ -267,6 +347,18 @@ export const schedulerService = {
       }
     }, { scheduled: true, timezone: TIMEZONE });
     activeJobs.push(calendarReminderJob);
+
+    // 9. Daily at 9:05 AM IST: Auto-expire overdue subscriptions & warn HR/Admin within 4-day window
+    const subscriptionLifecycleJob = cron.schedule('5 9 * * *', async () => {
+      logger.info('⏰ CRON TRIGGERED: Daily Subscription Expiry & 4-Day Warning Check (9:05 AM IST)');
+      try {
+        const stats = await runDailySubscriptionCheck();
+        logger.info('⏰ Subscription Cron Complete: checked=' + stats.checkedOrgs + ', expired=' + stats.expiredCount + ', warnedOrgs=' + stats.warnedOrgs + ', notifiedHrAdmin=' + stats.notifiedUsers);
+      } catch (err) {
+        logger.error('❌ Cron Job: Subscription lifecycle check failed: ' + err.message);
+      }
+    }, { scheduled: true, timezone: TIMEZONE });
+    activeJobs.push(subscriptionLifecycleJob);
 
     logger.info(`⏰ SchedulerService: Registered and started ${activeJobs.length} active cron jobs.`);
   },

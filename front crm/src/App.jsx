@@ -3,7 +3,9 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import MainLayout from './layouts/MainLayout';
 
 // Page Imports
-import { UserProvider } from './contexts/UserContext'; 
+import { UserProvider } from './contexts/UserContext';
+import { SubscriptionProvider } from './contexts/SubscriptionContext';
+import PlatformSubscriptionsPage from './pages/PlatformSubscriptionsPage';
 import Dashboard from './pages/Dashboard';
 import LeadDashboard from './pages/LeadDashboard';
 import MarketingDashboard from './pages/Marketing Dashboard';
@@ -133,6 +135,22 @@ const RestrictedRoute = ({ children }) => {
   return children;
 };
 
+const SuperAdminRoute = ({ children }) => {
+  try {
+    const userStr = localStorage.getItem('user');
+    const userObj = userStr ? JSON.parse(userStr) : null;
+    const role = String(userObj?.role || '').toLowerCase().trim();
+    const roleId = String(userObj?.role_id || userObj?.roleId || '').trim();
+    const isSuper = Boolean(userObj?.isSuperAdmin === true || userObj?.is_super_admin === true || role === 'superadmin' || roleId === '0');
+    if (!isSuper) {
+      return <Navigate to="/" replace />;
+    }
+  } catch {
+    return <Navigate to="/login" replace />;
+  }
+  return children;
+};
+
 const PublicRoute = ({ children }) => {
   const token = getStoredToken();
   if (token) {
@@ -184,7 +202,7 @@ const LandingRoute = () => {
 
 function App() {
   return (
-    <UserProvider><Router>
+    <UserProvider><SubscriptionProvider><Router>
       <Routes>
         {/* Auth Routes - No Sidebar */}
         <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
@@ -299,13 +317,16 @@ function App() {
         <Route path="/employee-training" element={<ProtectedRoute><MainLayout><EmployeeTrainingPage /></MainLayout></ProtectedRoute>} />
         <Route path="/training-lms" element={<ProtectedRoute><MainLayout><TrainingLmsPage /></MainLayout></ProtectedRoute>} />
 
+        {/* Platform Admin Routes (SuperAdmin Only) */}
+        <Route path="/platform/subscriptions" element={<ProtectedRoute><MainLayout><SuperAdminRoute><PlatformSubscriptionsPage /></SuperAdminRoute></MainLayout></ProtectedRoute>} />
+
         {/* Default Landing Route */}
         <Route path="/" element={<LandingRoute />} />
 
         <Route path="/404" element={<NotFound />} />
         <Route path="*" element={<Navigate to="/404" />} />
       </Routes>
-    </Router></UserProvider>
+    </Router></SubscriptionProvider></UserProvider>
   );
 }
 

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const weeklyPerformanceReportSchema = new mongoose.Schema({
   userId: {
@@ -116,6 +117,6 @@ const weeklyPerformanceReportSchema = new mongoose.Schema({
 
 weeklyPerformanceReportSchema.index({ userId: 1, weekStartDate: -1, weekEndDate: -1 });
 
-const WeeklyPerformanceReport = mongoose.models.WeeklyPerformanceReport || mongoose.model('WeeklyPerformanceReport', weeklyPerformanceReportSchema);
+const WeeklyPerformanceReport = createTenantModel('WeeklyPerformanceReport', weeklyPerformanceReportSchema);
 
 export default WeeklyPerformanceReport;

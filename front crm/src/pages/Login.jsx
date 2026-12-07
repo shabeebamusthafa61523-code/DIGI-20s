@@ -4,6 +4,9 @@ import { Mail, Lock, ChevronRight, Eye, EyeOff, X, Phone, Check, Key, Sun, Moon 
 import { Link, useNavigate } from 'react-router-dom';
 import { useToast } from '../components/ToastProvider';
 import { useUser } from '../contexts/UserContext';
+import { useSubscription, KOD_BRAND_BLOCK_MESSAGE } from '../contexts/SubscriptionContext';
+import SubscriptionPaymentModal from '../components/SubscriptionPaymentModal';
+import { ShieldAlert, CreditCard } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import { resolveUserDashboardPath } from '../utils/userDashboard';
 
@@ -14,7 +17,11 @@ const Login = () => {
   const [loginData, setLoginData] = useState({ email: '', password: '' });
   const { showToast } = useToast();
   const { setUser } = useUser();
+  const { refreshSubscription } = useSubscription();
   const [isForgotOpen, setIsForgotOpen] = useState(false);
+  const [subscriptionBlock, setSubscriptionBlock] = useState(null);
+  const [lockModalDismissed, setLockModalDismissed] = useState(false);
+  const [payModalOpen, setPayModalOpen] = useState(false);
 
   const handleGoogleSuccess = async (credentialResponse) => {
     setIsLoading(true);
@@ -30,6 +37,7 @@ const Login = () => {
       const result = await response.json();
 
       if (response.ok && result.token) {
+        setSubscriptionBlock(null);
         localStorage.setItem('token', result.token);
         if (result.user?.id || result.user?._id) {
           localStorage.setItem('user_id', String(result.user.id || result.user._id));
@@ -38,6 +46,7 @@ const Login = () => {
         if (typeof setUser === 'function' && result.user) {
           setUser(result.user);
         }
+        refreshSubscription();
         showToast('Google Sign-In successful!', 'success');
 
         const targetDashboard = resolveUserDashboardPath(result.user);
@@ -45,6 +54,17 @@ const Login = () => {
           navigate(targetDashboard);
         }, 500);
       } else {
+        if (response.status === 403 && result.code === 'SUBSCRIPTION_REQUIRED') {
+          setSubscriptionBlock({
+            reason: result.reason || '',
+            message: result.message || result.detail || KOD_BRAND_BLOCK_MESSAGE,
+            canPayDirectly: Boolean(result.canPayDirectly),
+            paymentSessionToken: result.paymentSessionToken || null,
+            organizationName: result.organizationName || '',
+            setupFeePaid: Boolean(result.setupFeePaid)
+          });
+          setLockModalDismissed(false);
+        }
         showToast(result.detail || result.message || 'Google Sign-In failed.', 'error');
       }
     } catch (err) {
@@ -73,9 +93,32 @@ const Login = () => {
   React.useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);
     if (searchParams.get('timeout') === 'true') {
-      // Small timeout to allow toast provider to mount fully
       setTimeout(() => {
         showToast('Session expired due to inactivity. Please sign in again.', 'warning');
+      }, 300);
+      navigate('/login', { replace: true });
+    }
+    if (searchParams.get('subExpired') === 'true') {
+      let restoredBlock = {
+        message: KOD_BRAND_BLOCK_MESSAGE,
+        canPayDirectly: false,
+        paymentSessionToken: null
+      };
+      try {
+        const rawPayload = sessionStorage.getItem('subBlockedPayload');
+        if (rawPayload) {
+          restoredBlock = JSON.parse(rawPayload);
+          sessionStorage.removeItem('subBlockedPayload');
+        } else {
+          const storedMsg = sessionStorage.getItem('subBlockedMessage');
+          if (storedMsg) restoredBlock.message = storedMsg;
+        }
+        sessionStorage.removeItem('subBlockedMessage');
+      } catch {}
+      setSubscriptionBlock(restoredBlock);
+      setLockModalDismissed(false);
+      setTimeout(() => {
+        showToast('Organization subscription inactive or expired.', 'error');
       }, 300);
       navigate('/login', { replace: true });
     }
@@ -110,6 +153,7 @@ const Login = () => {
       }
 
       if (response.ok && result.token) {
+        setSubscriptionBlock(null);
         // 1. Save the token
         localStorage.setItem('token', result.token);
 
@@ -138,12 +182,24 @@ const Login = () => {
         if (typeof setUser === 'function' && userObj) {
           setUser(userObj);
         }
+        refreshSubscription();
         showToast('Login successful!', 'success');
 
         const targetDashboard = resolveUserDashboardPath(userObj);
         navigate(targetDashboard);
       } else {
-        showToast(result.detail || "Authentication Failed", 'error');
+        if (response.status === 403 && result.code === 'SUBSCRIPTION_REQUIRED') {
+          setSubscriptionBlock({
+            reason: result.reason || '',
+            message: result.message || result.detail || KOD_BRAND_BLOCK_MESSAGE,
+            canPayDirectly: Boolean(result.canPayDirectly),
+            paymentSessionToken: result.paymentSessionToken || null,
+            organizationName: result.organizationName || '',
+            setupFeePaid: Boolean(result.setupFeePaid)
+          });
+          setLockModalDismissed(false);
+        }
+        showToast(result.detail || result.message || "Authentication Failed", 'error');
       }
     } catch (error) {
       console.error("Login Error:", error);
@@ -183,6 +239,47 @@ const Login = () => {
 
 
         </div>
+
+        {/* Subscription Lock Notice Banner (Click to open Direct Payment) */}
+        {subscriptionBlock && (
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => {
+              if (subscriptionBlock.canPayDirectly && subscriptionBlock.paymentSessionToken) {
+                setPayModalOpen(true);
+              } else {
+                setLockModalDismissed(false);
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                if (subscriptionBlock.canPayDirectly && subscriptionBlock.paymentSessionToken) {
+                  setPayModalOpen(true);
+                } else {
+                  setLockModalDismissed(false);
+                }
+              }
+            }}
+            className="mb-5 p-5 rounded-3xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/80 shadow-lg space-y-3 cursor-pointer hover:border-indigo-400 transition-all"
+          >
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-xl bg-rose-600 text-white shrink-0">
+                <ShieldAlert size={18} />
+              </div>
+              <div className="text-xs text-rose-900 dark:text-rose-100 whitespace-pre-line font-semibold leading-relaxed">
+                {subscriptionBlock.message}
+              </div>
+            </div>
+            {subscriptionBlock.canPayDirectly && subscriptionBlock.paymentSessionToken && (
+              <div className="w-full py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white text-xs font-black uppercase tracking-wider shadow flex items-center justify-center gap-2">
+                <CreditCard size={15} />
+                <span>Click Here to Pay & Activate Workspace</span>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Card Form */}
         <div className="glass-card p-8 rounded-[2.5rem] border border-slate-200 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/60 backdrop-blur-2xl shadow-xl">
@@ -312,6 +409,93 @@ const Login = () => {
           />
         )}
       </AnimatePresence>
+
+      {/* Clickable Subscription Blocked Modal -> Clicking opens Direct Payment */}
+      <AnimatePresence>
+        {subscriptionBlock && !lockModalDismissed && !payModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setLockModalDismissed(true)}
+            className="fixed inset-0 z-[110] bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.94, y: 16 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.94, y: 16 }}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (subscriptionBlock.canPayDirectly && subscriptionBlock.paymentSessionToken) {
+                  setPayModalOpen(true);
+                } else {
+                  showToast('Sign in with your organization credentials or unlock session to proceed with direct payment.', 'info');
+                  setLockModalDismissed(true);
+                }
+              }}
+              className="relative w-full max-w-[420px] rounded-2xl bg-white dark:bg-[#11131a] border border-slate-200 dark:border-slate-800 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.35)] overflow-hidden cursor-pointer hover:border-indigo-400 transition-all"
+            >
+              <div className="h-1 w-full bg-gradient-to-r from-rose-500 via-red-500 to-orange-500" />
+              <div className="px-5 pt-4 pb-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-200/70 dark:border-rose-500/20">
+                    <ShieldAlert size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">Subscription Required</h3>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">Workspace access paused</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setLockModalDismissed(true);
+                  }}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                  title="Close"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <div className="p-5 space-y-4">
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-200 whitespace-pre-line font-medium leading-relaxed">
+                  {subscriptionBlock.message}
+                </div>
+                {subscriptionBlock.canPayDirectly && subscriptionBlock.paymentSessionToken ? (
+                  <div className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-2">
+                    <CreditCard size={15} />
+                    <span>Proceed to Direct Payment</span>
+                  </div>
+                ) : (
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Sign in with your organization email & password to open Direct Payment.
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {subscriptionBlock?.paymentSessionToken && (
+        <SubscriptionPaymentModal
+          isOpen={payModalOpen}
+          onClose={() => setPayModalOpen(false)}
+          variant="payment"
+          organization={{
+            name: subscriptionBlock.organizationName,
+            setupFeePaid: subscriptionBlock.setupFeePaid
+          }}
+          preAuthToken={subscriptionBlock.paymentSessionToken}
+          onPaymentSuccess={(data) => {
+            if (data?.subscription?.status === 'active') {
+              setSubscriptionBlock(null);
+              showToast('Workspace activated! Please click Authorize Access to sign in.', 'success');
+            }
+          }}
+        />
+      )}
     </div>
   );
 };

@@ -30,6 +30,9 @@ import notificationRoutes from './src/routes/notification.routes.js';
 import leaveRoutes from './src/routes/leave.routes.js';
 import recruitmentRoutes from './src/routes/recruitment.routes.js';
 import employeeTrainingRoutes from './src/routes/employeeTraining.routes.js';
+import subscriptionRoutes from './src/routes/subscription.routes.js';
+import platformRoutes from './src/routes/platform.routes.js';
+import { ensureMasterBootstrap } from './src/services/masterBootstrap.service.js';
 import { servePublicPdf } from './src/controllers/account.controller.js';
 import Designation from './src/models/designation.model.js';
 import Department from './src/modules/departments/department.model.js';
@@ -124,6 +127,10 @@ app.use('/api/v1/recruitment', recruitmentRoutes);
 app.use('/api/recruitment', recruitmentRoutes);
 app.use('/api/v1/employee-training', employeeTrainingRoutes);
 app.use('/api/employee-training', employeeTrainingRoutes);
+app.use('/api/v1/subscriptions', subscriptionRoutes);
+app.use('/api/subscriptions', subscriptionRoutes);
+app.use('/api/v1/platform', platformRoutes);
+app.use('/api/platform', platformRoutes);
 
 // 4. Broad, Versioned, & Catch-all Fallbacks (Broadest matching paths go lower)
 app.use('/api/v1', studentRoutes);
@@ -186,6 +193,11 @@ const MONGO_URI = process.env.MONGO_URI || process.env.MONGODB_URI || process.en
 mongoose.connect(MONGO_URI)
   .then(async () => {
     console.log(' ✅ Successfully connected to MongoDB.');
+    try {
+      await ensureMasterBootstrap();
+    } catch (bootErr) {
+      console.error(' ❌ Master Bootstrap error:', bootErr.message);
+    }
     try {
       const count = await Designation.countDocuments();
       if (count === 0) {

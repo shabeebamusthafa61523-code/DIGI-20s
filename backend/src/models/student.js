@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 import bcrypt from 'bcryptjs';
 
 const StudentSchema = new mongoose.Schema({
@@ -81,5 +82,5 @@ StudentSchema.pre('save', async function (next) {
   }
 });
 
-const Student = mongoose.models.Student || mongoose.model('Student', StudentSchema);
+const Student = createTenantModel('Student', StudentSchema);
 export default Student;

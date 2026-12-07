@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const performanceRemarkSchema = new mongoose.Schema({
   employeeId: {
@@ -66,5 +67,5 @@ const performanceRemarkSchema = new mongoose.Schema({
 
 performanceRemarkSchema.index({ employeeId: 1, month: 1, type: 1 }, { unique: true });
 
-const PerformanceRemark = mongoose.model('PerformanceRemark', performanceRemarkSchema);
+const PerformanceRemark = createTenantModel('PerformanceRemark', performanceRemarkSchema);
 export default PerformanceRemark;

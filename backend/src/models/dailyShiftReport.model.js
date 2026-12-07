@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const dailyShiftReportSchema = new mongoose.Schema({
   userId: {
@@ -89,6 +90,6 @@ const dailyShiftReportSchema = new mongoose.Schema({
 
 dailyShiftReportSchema.index({ userId: 1, dateString: -1 });
 
-const DailyShiftReport = mongoose.models.DailyShiftReport || mongoose.model('DailyShiftReport', dailyShiftReportSchema);
+const DailyShiftReport = createTenantModel('DailyShiftReport', dailyShiftReportSchema);
 
 export default DailyShiftReport;

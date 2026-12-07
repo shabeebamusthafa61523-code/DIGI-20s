@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const employeeReportsSchema = new mongoose.Schema({
   employee_id: {
@@ -46,6 +47,6 @@ const employeeReportsSchema = new mongoose.Schema({
 employeeReportsSchema.index({ employee_id: 1, report_date: -1 });
 employeeReportsSchema.index({ created_at: -1 });
 
-const EmployeeReports = mongoose.model('EmployeeReports', employeeReportsSchema);
+const EmployeeReports = createTenantModel('EmployeeReports', employeeReportsSchema);
 
 export default EmployeeReports;

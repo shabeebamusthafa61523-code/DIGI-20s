@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const StudentAttendanceSchema = new mongoose.Schema({
   user_id: {
@@ -45,7 +46,7 @@ StudentAttendanceSchema.index(
 StudentAttendanceSchema.index({ batchId: 1, courseId: 1, date: 1 });
 StudentAttendanceSchema.index({ user_id: 1, date: 1 });
 
-const StudentAttendance = mongoose.models.StudentAttendance || mongoose.model(
+const StudentAttendance = createTenantModel(
   'StudentAttendance',
   StudentAttendanceSchema
 );
