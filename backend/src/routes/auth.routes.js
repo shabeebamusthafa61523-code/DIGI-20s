@@ -4,7 +4,10 @@ import { designationController } from '../controllers/designation.controller.js'
 import { departmentController } from '../modules/departments/department.controller.js';
 import verifyJWT from '../middleware/auth.middleware.js';
 import User from '../models/user.model.js';
+import Organization from '../models/master/Organization.model.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { assertCanAddStaff } from '../services/subscription.service.js';
+import { upsertTenantUserLookup } from '../services/tenantSync.service.js';
 import {
   userIdParamsSchema,
   userStatusBodySchema,
@@ -30,7 +33,7 @@ router.put(
   async (req, res, next) => {
     try {
       const role = req.user.role || req.user.role_id;
-      if (role !== 'admin') {
+      if (role !== 'admin' && !req.user?.isSuperAdmin) {
         throw new AppError('Access denied. Admin access only.', 403);
       }
 
@@ -42,10 +45,21 @@ router.put(
         throw new AppError('User profile not found', 404);
       }
 
+      const wasActive = user.isActive !== false && user.status === 'active';
+      const becomingActive = status === 'active';
+
+      if (!wasActive && becomingActive && req.user?.organizationId) {
+        await assertCanAddStaff(req.user.organizationId, req.user.tenantDb);
+      }
+
       user.status = status;
-      // Sync status with the model's isActive boolean
       user.isActive = (status === 'active');
       await user.save();
+
+      if (req.user?.organizationId) {
+        const org = await Organization.findById(req.user.organizationId);
+        if (org) await upsertTenantUserLookup(user, org);
+      }
 
       const userJson = user.toJSON();
       delete userJson.passwordHash;

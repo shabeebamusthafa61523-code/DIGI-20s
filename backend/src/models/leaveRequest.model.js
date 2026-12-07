@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const leaveRequestSchema = new mongoose.Schema({
   user: {
@@ -118,6 +119,6 @@ leaveRequestSchema.index({ user: 1, createdAt: -1 });
 leaveRequestSchema.index({ finalStatus: 1 });
 leaveRequestSchema.index({ reportingManager: 1 });
 
-const LeaveRequest = mongoose.model('LeaveRequest', leaveRequestSchema);
+const LeaveRequest = createTenantModel('LeaveRequest', leaveRequestSchema);
 
 export default LeaveRequest;

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const projectCategorySchema = new mongoose.Schema({
   name: {
@@ -31,5 +32,5 @@ const projectCategorySchema = new mongoose.Schema({
 projectCategorySchema.index({ departmentId: 1, name: 1 }, { unique: true });
 projectCategorySchema.index({ departmentId: 1 });
 
-const ProjectCategory = mongoose.model('ProjectCategory', projectCategorySchema);
+const ProjectCategory = createTenantModel('ProjectCategory', projectCategorySchema);
 export default ProjectCategory;

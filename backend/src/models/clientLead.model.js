@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const clientLeadSchema = new mongoose.Schema({
   leadName: {
@@ -129,5 +130,5 @@ clientLeadSchema.index({ assignedTo: 1 });
 clientLeadSchema.index({ priority: 1 });
 clientLeadSchema.index({ city: 1 });
 
-const ClientLead = mongoose.model('ClientLead', clientLeadSchema);
+const ClientLead = createTenantModel('ClientLead', clientLeadSchema);
 export default ClientLead;

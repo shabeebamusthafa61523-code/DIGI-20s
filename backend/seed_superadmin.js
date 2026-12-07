@@ -4,6 +4,8 @@ import bcrypt from 'bcryptjs';
 import User from './src/models/user.model.js';
 import Designation from './src/models/designation.model.js';
 import Department from './src/modules/departments/department.model.js';
+import { ensureMasterBootstrap } from './src/services/masterBootstrap.service.js';
+import { upsertTenantUserLookup } from './src/services/tenantSync.service.js';
 
 dotenv.config();
 
@@ -51,8 +53,12 @@ async function run() {
     }
 
     const hrDept = await Department.findOne({ code: 'HR' });
+    const mktDept = await Department.findOne({ code: 'MKT' });
+    const dsnDept = await Department.findOne({ code: 'DSN' });
     const adminDesig = await Designation.findOne({ name: 'Admin' });
     const superAdminDesig = await Designation.findOne({ name: 'Super Admin' });
+    const marketerDesig = await Designation.findOne({ name: 'Digital Marketer' });
+    const designerDesig = await Designation.findOne({ name: 'Graphic Designer' });
 
     // 3. Seed / Update Super Admin
     const superAdminEmail = 'superadmin@gmail.com';
@@ -136,6 +142,100 @@ async function run() {
       console.log('✨ Updated existing Admin credentials.');
     }
 
+    // 5. Seed / Update Digital Marketer
+    const marketerEmail = 'marketer@gmail.com';
+    const marketerPasswordPlain = 'Marketer@123';
+    const marketerHash = await bcrypt.hash(marketerPasswordPlain, 10);
+
+    let marketer = await User.findOne({ email: marketerEmail });
+    if (!marketer) {
+      marketer = new User({
+        name: 'Digital Marketer',
+        email: marketerEmail,
+        phone: '9876543211',
+        role: 'employee',
+        role_id: '3',
+        isSuperAdmin: false,
+        password: marketerHash,
+        passwordHash: marketerHash,
+        status: 'active',
+        isActive: true,
+        department: mktDept ? mktDept.name : 'Marketing',
+        departmentId: mktDept ? mktDept._id : undefined,
+        designation: marketerDesig ? marketerDesig.name : 'Digital Marketer',
+        designationId: marketerDesig ? marketerDesig._id : undefined,
+        permissions: []
+      });
+      await marketer.save();
+      console.log('✨ Created NEW Digital Marketer account.');
+    } else {
+      marketer.name = 'Digital Marketer';
+      marketer.isSuperAdmin = false;
+      marketer.role = 'employee';
+      marketer.role_id = '3';
+      marketer.password = marketerHash;
+      marketer.passwordHash = marketerHash;
+      marketer.status = 'active';
+      marketer.isActive = true;
+      marketer.department = mktDept ? mktDept.name : 'Marketing';
+      if (mktDept) marketer.departmentId = mktDept._id;
+      marketer.designation = marketerDesig ? marketerDesig.name : 'Digital Marketer';
+      if (marketerDesig) marketer.designationId = marketerDesig._id;
+      await marketer.save();
+      console.log('✨ Updated existing Digital Marketer credentials.');
+    }
+
+    // 6. Seed / Update Graphic Designer
+    const designerEmail = 'designer@gmail.com';
+    const designerPasswordPlain = 'Designer@123';
+    const designerHash = await bcrypt.hash(designerPasswordPlain, 10);
+
+    let designer = await User.findOne({ email: designerEmail });
+    if (!designer) {
+      designer = new User({
+        name: 'Graphic Designer',
+        email: designerEmail,
+        phone: '9876543212',
+        role: 'employee',
+        role_id: '3',
+        isSuperAdmin: false,
+        password: designerHash,
+        passwordHash: designerHash,
+        status: 'active',
+        isActive: true,
+        department: dsnDept ? dsnDept.name : 'Designing',
+        departmentId: dsnDept ? dsnDept._id : undefined,
+        designation: designerDesig ? designerDesig.name : 'Graphic Designer',
+        designationId: designerDesig ? designerDesig._id : undefined,
+        permissions: []
+      });
+      await designer.save();
+      console.log('✨ Created NEW Graphic Designer account.');
+    } else {
+      designer.name = 'Graphic Designer';
+      designer.isSuperAdmin = false;
+      designer.role = 'employee';
+      designer.role_id = '3';
+      designer.password = designerHash;
+      designer.passwordHash = designerHash;
+      designer.status = 'active';
+      designer.isActive = true;
+      designer.department = dsnDept ? dsnDept.name : 'Designing';
+      if (dsnDept) designer.departmentId = dsnDept._id;
+      designer.designation = designerDesig ? designerDesig.name : 'Graphic Designer';
+      if (designerDesig) designer.designationId = designerDesig._id;
+      await designer.save();
+      console.log('✨ Updated existing Graphic Designer credentials.');
+    }
+
+    // Sync digi_master Organization, PlatformUser, and TenantUserLookup
+    const defaultOrg = await ensureMasterBootstrap();
+    if (defaultOrg) {
+      await upsertTenantUserLookup(admin, defaultOrg);
+      await upsertTenantUserLookup(marketer, defaultOrg);
+      await upsertTenantUserLookup(designer, defaultOrg);
+    }
+
     console.log('\n======================================================');
     console.log('✅ DATABASE SEEDING COMPLETED SUCCESSFULLY!');
     console.log('------------------------------------------------------');
@@ -148,6 +248,16 @@ async function run() {
     console.log(`   Email:    ${adminEmail}`);
     console.log(`   Password: ${adminPasswordPlain}`);
     console.log(`   Role:     admin (role_id: 2)`);
+    console.log('------------------------------------------------------');
+    console.log('📣 DIGITAL MARKETER CREDENTIALS:');
+    console.log(`   Email:    ${marketerEmail}`);
+    console.log(`   Password: ${marketerPasswordPlain}`);
+    console.log(`   Role:     employee (role_id: 3 | Dept: Marketing)`);
+    console.log('------------------------------------------------------');
+    console.log('🎨 GRAPHIC DESIGNER CREDENTIALS:');
+    console.log(`   Email:    ${designerEmail}`);
+    console.log(`   Password: ${designerPasswordPlain}`);
+    console.log(`   Role:     employee (role_id: 3 | Dept: Designing)`);
     console.log('======================================================\n');
 
     await mongoose.disconnect();

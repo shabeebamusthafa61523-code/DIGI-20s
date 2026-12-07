@@ -1,5 +1,6 @@
 // ── src/models/recruitment.model.js ──
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const recruitmentSchema = new mongoose.Schema(
   {
@@ -108,6 +109,6 @@ const recruitmentSchema = new mongoose.Schema(
   }
 );
 
-const Recruitment = mongoose.models.Recruitment || mongoose.model('Recruitment', recruitmentSchema);
+const Recruitment = createTenantModel('Recruitment', recruitmentSchema);
 
 export default Recruitment;

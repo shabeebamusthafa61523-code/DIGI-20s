@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const openingBalanceSchema = new mongoose.Schema({
   incomeAmount: {
@@ -37,6 +38,6 @@ const openingBalanceSchema = new mongoose.Schema({
   timestamps: true
 });
 
-const OpeningBalance = mongoose.model('OpeningBalance', openingBalanceSchema);
+const OpeningBalance = createTenantModel('OpeningBalance', openingBalanceSchema);
 
 export default OpeningBalance;

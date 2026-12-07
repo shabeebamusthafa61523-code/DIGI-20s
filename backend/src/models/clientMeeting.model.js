@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const clientMeetingSchema = new mongoose.Schema({
   client: {
@@ -60,5 +61,5 @@ const clientMeetingSchema = new mongoose.Schema({
 clientMeetingSchema.index({ client: 1, date: 1 });
 clientMeetingSchema.index({ status: 1 });
 
-const ClientMeeting = mongoose.model('ClientMeeting', clientMeetingSchema);
+const ClientMeeting = createTenantModel('ClientMeeting', clientMeetingSchema);
 export default ClientMeeting;

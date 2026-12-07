@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const hrReportSchema = new mongoose.Schema({
   userId: {
@@ -104,6 +105,6 @@ const hrReportSchema = new mongoose.Schema({
 // Compound index to guarantee one report per user per day
 hrReportSchema.index({ userId: 1, dateString: 1 }, { unique: true });
 
-const HrReport = mongoose.model('HrReport', hrReportSchema);
+const HrReport = createTenantModel('HrReport', hrReportSchema);
 
 export default HrReport;

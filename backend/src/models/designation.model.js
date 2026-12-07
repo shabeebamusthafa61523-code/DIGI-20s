@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const designationSchema = new mongoose.Schema({
   name: {
@@ -13,5 +14,5 @@ const designationSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
-const Designation = mongoose.model('Designation', designationSchema);
+const Designation = createTenantModel('Designation', designationSchema);
 export default Designation;

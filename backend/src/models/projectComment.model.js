@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const projectCommentSchema = new mongoose.Schema({
   project: {
@@ -36,5 +37,5 @@ const projectCommentSchema = new mongoose.Schema({
 
 projectCommentSchema.index({ project: 1, createdAt: -1 });
 
-const ProjectComment = mongoose.model('ProjectComment', projectCommentSchema);
+const ProjectComment = createTenantModel('ProjectComment', projectCommentSchema);
 export default ProjectComment;

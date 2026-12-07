@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const enrollmentSchema = new mongoose.Schema({
   studentId: {
@@ -67,6 +68,6 @@ const enrollmentSchema = new mongoose.Schema({
 // Index to quickly query student enrollments by batch and status
 enrollmentSchema.index({ studentId: 1, batchId: 1, status: 1 });
 
-const Enrollment = mongoose.models.Enrollment || mongoose.model('Enrollment', enrollmentSchema);
+const Enrollment = createTenantModel('Enrollment', enrollmentSchema);
 
 export default Enrollment;

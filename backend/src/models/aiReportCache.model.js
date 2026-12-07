@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const aiReportCacheSchema = new mongoose.Schema({
   type: {
@@ -25,4 +26,4 @@ const aiReportCacheSchema = new mongoose.Schema({
   timestamps: true
 });
 
-export default mongoose.model('AiReportCache', aiReportCacheSchema);
+export default createTenantModel('AiReportCache', aiReportCacheSchema);

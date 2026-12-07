@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const subInvestorSchema = new mongoose.Schema({
   id: { type: String },
@@ -32,4 +33,4 @@ const capitalSchema = new mongoose.Schema({
   paymentLogs: [paymentLogSchema]
 }, { timestamps: true });
 
-export default mongoose.model('Capital', capitalSchema);
+export default createTenantModel('Capital', capitalSchema);

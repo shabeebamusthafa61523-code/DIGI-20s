@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const clientFollowupSchema = new mongoose.Schema({
   client: {
@@ -55,5 +56,5 @@ const clientFollowupSchema = new mongoose.Schema({
 clientFollowupSchema.index({ client: 1, dueDate: 1 });
 clientFollowupSchema.index({ status: 1 });
 
-const ClientFollowup = mongoose.model('ClientFollowup', clientFollowupSchema);
+const ClientFollowup = createTenantModel('ClientFollowup', clientFollowupSchema);
 export default ClientFollowup;

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const batchSchema = new mongoose.Schema({
   batchCode: {
@@ -78,10 +79,6 @@ const batchSchema = new mongoose.Schema({
 
 batchSchema.index({ courseId: 1, status: 1 });
 
-if (mongoose.models.Batch) {
-  delete mongoose.models.Batch;
-}
-
-const Batch = mongoose.model('Batch', batchSchema);
+const Batch = createTenantModel('Batch', batchSchema);
 
 export default Batch;

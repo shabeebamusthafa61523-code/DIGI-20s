@@ -9,6 +9,7 @@ import mongoose from 'mongoose';
 import { validationResult } from 'express-validator';
 import { generateClientId, fetchClientStats } from '../services/client.service.js';
 import { sendSuccess, sendError } from '../utils/response.helper.js';
+import { assertCanAddActiveClient } from '../services/subscription.service.js';
 
 /**
  * Sanitizes incoming request payload to convert empty strings
@@ -183,8 +184,11 @@ export const createClient = async (req, res) => {
     }
 
     const userId = req.user?.id || req.user?._id || req.user?.userId;
-    const clientId = await generateClientId();
     const sanitizedBody = sanitizeClientPayload(req.body);
+    if ((sanitizedBody.status || 'Active') === 'Active' && req.user?.organizationId) {
+      await assertCanAddActiveClient(req.user.organizationId, req.user.tenantDb);
+    }
+    const clientId = await generateClientId();
 
     const newClient = new Client({
       ...sanitizedBody,
@@ -221,7 +225,7 @@ export const createClient = async (req, res) => {
       const field = Object.keys(error.keyPattern || {})[0] || 'field';
       return sendError(res, `A client record with this ${field} already exists.`, 409);
     }
-    return sendError(res, error.message, 500);
+    return sendError(res, error.message, error.statusCode || 500);
   }
 };
 
@@ -239,6 +243,13 @@ export const updateClient = async (req, res) => {
 
     const userId = req.user?.id || req.user?._id || req.user?.userId;
     const sanitizedBody = sanitizeClientPayload(req.body);
+
+    if (sanitizedBody.status === 'Active' && req.user?.organizationId) {
+      const existingClient = await Client.findOne(clientQuery).select('status');
+      if (existingClient && existingClient.status !== 'Active') {
+        await assertCanAddActiveClient(req.user.organizationId, req.user.tenantDb);
+      }
+    }
 
     const updatedClient = await Client.findOneAndUpdate(
       clientQuery,
@@ -277,7 +288,7 @@ export const updateClient = async (req, res) => {
       const field = Object.keys(error.keyPattern || {})[0] || 'field';
       return sendError(res, `A client record with this ${field} already exists.`, 409);
     }
-    return sendError(res, error.message, 500);
+    return sendError(res, error.message, error.statusCode || 500);
   }
 };
 

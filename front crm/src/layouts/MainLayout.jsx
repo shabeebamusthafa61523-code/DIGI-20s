@@ -7,10 +7,27 @@ import AiChatWidget from '../components/AiChatWidget';
 import DailyReportReminderModal from '../components/DailyReportReminderModal';
 import TaskDueReminderModal from '../components/TaskDueReminderModal';
 import { useUser } from '../contexts/UserContext';
+import { useSubscription } from '../contexts/SubscriptionContext';
+import SubscriptionPaymentModal from '../components/SubscriptionPaymentModal';
+import { AlertTriangle, CreditCard, X } from 'lucide-react';
 
 const MainLayout = ({ children }) => {
   const location = useLocation();
   const { refetchUser } = useUser();
+  const {
+    organization,
+    subscription,
+    warning,
+    isHrOrAdmin,
+    isSuperAdmin,
+    bannerDismissed,
+    dismissBanner,
+    isPaymentModalOpen,
+    paymentModalVariant,
+    openWarningModal,
+    closePaymentModal,
+    refreshSubscription
+  } = useSubscription();
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(() => {
     try {
       const saved = localStorage.getItem('sidebarCollapsed');
@@ -62,7 +79,8 @@ const MainLayout = ({ children }) => {
   // Keep the live profile and sidebar permissions synchronized through UserContext.
   React.useEffect(() => {
     refetchUser();
-  }, [location.pathname, refetchUser]);
+    refreshSubscription();
+  }, [location.pathname, refetchUser, refreshSubscription]);
 
   // Polished, micro-movements for ambient monochrome contrast fields
 
@@ -138,6 +156,46 @@ const MainLayout = ({ children }) => {
 
       {/* 3. Main Content Section with Fluid Transitions */}
       <main className={`transition-all duration-300 pt-18 pb-20 px-4 lg:pr-6 max-w-[1920px] mx-auto ${sidebarCollapsed ? 'lg:pl-24' : 'lg:pl-68'}`}>
+        {/* 4-Day Subscription Expiry Warning Banner (Strictly HR & Admin Only) */}
+        {!isSuperAdmin && isHrOrAdmin && warning && !bannerDismissed && (
+          <div className="mb-4 p-4 rounded-2xl bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 dark:from-amber-950/50 dark:via-orange-950/40 dark:to-amber-950/50 border border-amber-300 dark:border-amber-700/70 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-xl bg-amber-500 text-white shrink-0 mt-0.5">
+                <AlertTriangle size={18} />
+              </div>
+              <div>
+                <div className="text-xs font-black uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                  HR & Admin Alert • {warning.daysRemaining === 0 ? 'Expires Today' : `Expires in ${warning.daysRemaining} day${warning.daysRemaining === 1 ? '' : 's'}`} ({warning.endDayKey} IST)
+                </div>
+                <div className="text-xs sm:text-sm font-semibold text-amber-950 dark:text-amber-100 mt-0.5">
+                  {warning.message}
+                </div>
+                <div className="text-[11px] text-amber-700 dark:text-amber-300 mt-0.5">
+                  Contact KOD BRAND: mail: kodbrandsolution@gmail.com | ph no: +91 967 800 7291
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={openWarningModal}
+                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black uppercase tracking-wider shadow cursor-pointer flex items-center gap-1.5"
+              >
+                <CreditCard size={14} />
+                <span>Renew / Pay Now</span>
+              </button>
+              <button
+                type="button"
+                onClick={dismissBanner}
+                className="p-2 rounded-xl text-amber-700 dark:text-amber-300 hover:bg-amber-200/50 dark:hover:bg-amber-900/50 cursor-pointer"
+                title="Dismiss warning banner"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
+        )}
+
         <AnimatePresence mode="wait">
           <motion.div
             key={location.pathname}
@@ -246,6 +304,17 @@ const MainLayout = ({ children }) => {
       {location.pathname !== '/ai-report' && <AiChatWidget />}
       <DailyReportReminderModal />
       <TaskDueReminderModal />
+      {!isSuperAdmin && isHrOrAdmin && (
+        <SubscriptionPaymentModal
+          isOpen={isPaymentModalOpen}
+          onClose={closePaymentModal}
+          variant={paymentModalVariant}
+          warning={warning}
+          currentSubscription={subscription}
+          organization={organization}
+          onPaymentSuccess={refreshSubscription}
+        />
+      )}
     </div>
   );
 };

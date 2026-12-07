@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const kpiScoreSchema = new mongoose.Schema({
   employeeId: {
@@ -83,5 +84,5 @@ const kpiScoreSchema = new mongoose.Schema({
 
 kpiScoreSchema.index({ employeeId: 1, month: 1 }, { unique: true });
 
-const KPIScore = mongoose.model('KPIScore', kpiScoreSchema);
+const KPIScore = createTenantModel('KPIScore', kpiScoreSchema);
 export default KPIScore;

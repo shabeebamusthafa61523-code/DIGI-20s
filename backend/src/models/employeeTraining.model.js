@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const employeeTrainingSchema = new mongoose.Schema({
   courseName: {
@@ -140,5 +141,5 @@ const employeeTrainingSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
-const EmployeeTraining = mongoose.model('EmployeeTraining', employeeTrainingSchema);
+const EmployeeTraining = createTenantModel('EmployeeTraining', employeeTrainingSchema);
 export default EmployeeTraining;

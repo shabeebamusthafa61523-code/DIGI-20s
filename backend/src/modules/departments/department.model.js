@@ -1,6 +1,7 @@
 // src/modules/departments/department.model.js
 
 import mongoose from 'mongoose';
+import { createTenantModel } from '../../tenancy/tenantDb.js';
 
 const departmentSchema = new mongoose.Schema({
   name: {
@@ -35,6 +36,6 @@ const departmentSchema = new mongoose.Schema({
   }
 });
 
-const Department = mongoose.model('Department', departmentSchema);
+const Department = createTenantModel('Department', departmentSchema);
 
 export default Department;

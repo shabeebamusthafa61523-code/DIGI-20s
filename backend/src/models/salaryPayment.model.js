@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const salaryPaymentSchema = new mongoose.Schema({
   employee: {
@@ -216,5 +217,5 @@ const salaryPaymentSchema = new mongoose.Schema({
 salaryPaymentSchema.index({ paymentDate: -1 });
 salaryPaymentSchema.index({ employee: 1, month: 1 });
 
-const SalaryPayment = mongoose.model('SalaryPayment', salaryPaymentSchema);
+const SalaryPayment = createTenantModel('SalaryPayment', salaryPaymentSchema);
 export default SalaryPayment;

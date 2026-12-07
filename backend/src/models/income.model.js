@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const incomeSchema = new mongoose.Schema({
   title: { type: String, required: true },
@@ -57,5 +58,5 @@ const incomeSchema = new mongoose.Schema({
   createdByName: { type: String, default: 'Accountant' }
 }, { timestamps: true });
 
-const Income = mongoose.model('Income', incomeSchema);
+const Income = createTenantModel('Income', incomeSchema);
 export default Income;

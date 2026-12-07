@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { createTenantModel } from '../tenancy/tenantDb.js';
 
 const performanceHistorySchema = new mongoose.Schema({
   employeeId: {
@@ -61,5 +62,5 @@ const performanceHistorySchema = new mongoose.Schema({
   }
 });
 
-const PerformanceHistory = mongoose.model('PerformanceHistory', performanceHistorySchema);
+const PerformanceHistory = createTenantModel('PerformanceHistory', performanceHistorySchema);
 export default PerformanceHistory;
